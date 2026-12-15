@@ -29,15 +29,36 @@
   .exp ul.notes li.n-ok { background:#eef7f2; }
   .exp ul.notes li.n-me:not(.n-ok) { background:#fbefed; }
   #score { position:sticky; bottom:16px; text-align:center; background:var(--ink); color:#fff; border-radius:999px; padding:8px 18px; width:fit-content; margin:28px auto 0; }
+  #start { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:22px; margin-bottom:22px; }
+  #start label { font-weight:600; display:block; margin-bottom:6px; }
+  #start input { font:inherit; padding:8px 12px; border:1px solid var(--line); border-radius:8px; width:min(100%,280px); }
+  #start button, #again { font:inherit; margin-left:8px; padding:8px 18px; border:none; border-radius:8px; background:var(--accent); color:#fff; cursor:pointer; }
+  #start .note { color:var(--sub); font-size:.88rem; margin:10px 0 0; }
+  #who { color:var(--sub); margin:0 0 18px; }
+  #result { display:none; background:var(--card); border:2px solid var(--accent); border-radius:10px; padding:20px 22px; margin-top:22px; text-align:center; }
+  #result .big { font-size:1.5rem; font-weight:700; margin:4px 0; }
+  #result .sent { color:var(--sub); font-size:.9rem; }
+  .hidden { display:none !important; }
   #reset { font:inherit; margin-left:10px; background:none; color:#fff; border:1px solid #fff8; border-radius:999px; padding:2px 12px; cursor:pointer; }
 </style>
 </head>
 <body>
 <main>
   <h1>内受容感覚クイズ</h1>
-  <p class="lead">全6問。選択肢を選ぶと、正解と解説が出ます。</p>
-  <div id="quiz"></div>
-  <div id="score">正解 <span id="n">0</span> / <span id="done">0</span>（全6問）<button id="reset">やり直す</button></div>
+  <p class="lead">全6問。最初に匿名の名前を入れてください。選択肢を選ぶと、正解と解説が出ます。</p>
+  <div id="start">
+    <label for="nick">匿名の名前（ニックネーム）</label>
+    <input id="nick" maxlength="20" placeholder="例：みかん3号" autocomplete="off"><button id="go">始める</button>
+    <p class="note">本名や学籍番号は入れないでください。この名前と正解数が先生に届きます。どの名前が誰かは、本人にしかわかりません。自分の名前は覚えておいてください。</p>
+  </div>
+  <p id="who" class="hidden"></p>
+  <div id="quiz" class="hidden"></div>
+  <div id="result">
+    <div><span id="r-name"></span> さんの結果</div>
+    <div class="big">全6問中 <span id="r-n"></span> 問正解</div>
+    <div class="sent" id="r-sent"></div>
+  </div>
+  <div id="score" class="hidden">正解 <span id="n">0</span> / <span id="done">0</span>（全6問）<button id="reset">やり直す</button></div>
 </main>
 <script>
 const Q = [
@@ -84,12 +105,15 @@ const Q = [
        "正確さはむしろ低いか、差がないという報告が多くあります。「身体に敏感だ」という主観的な感受性と客観的な正確さがずれている点で、問4の3つの次元とつながります。",
        "認知行動療法などの心理的な介入には効果を示すエビデンスがあります。"] }
 ];
+// 結果の送り先（Google Apps Script のウェブアプリURL）。空なら送信しない。
+const GAS_URL = "https://script.google.com/macros/s/AKfycbwl5AdzPglL_o8ovL-ajcwCVWQbCOsunEOgbkEmVEW3M9KaOagdKOIYl5caas97gZ-4iw/exec";
 const L = "ABCD";
-let right = 0, done = 0;
+let right = 0, done = 0, nick = "", picks = [], attempt = 0;
 function render(){
-  right = 0; done = 0; update();
+  right = 0; done = 0; picks = Q.map(() => null); attempt++; update();
+  document.getElementById("result").style.display = "none";
   const box = document.getElementById("quiz"); box.innerHTML = "";
-  Q.forEach(q => {
+  Q.forEach((q, qi) => {
     const d = document.createElement("section"); d.className = "q";
     d.innerHTML = `<h2>${q.t}</h2><p class="stem">${q.s}</p>`;
     const exp = document.createElement("div"); exp.className = "exp";
@@ -99,7 +123,8 @@ function render(){
         btns.forEach(x => x.disabled = true);
         btns[q.a].classList.add("correct");
         const ok = i === q.a; if (!ok) b.classList.add("wrong");
-        right += ok ? 1 : 0; done++; update();
+        right += ok ? 1 : 0; done++; picks[qi] = L[i]; update();
+        if (done === Q.length) finish();
         const notes = q.n.map((t,k) => `<li class="${k===q.a?'n-ok':''}${k===i?' n-me':''}"><b>${L[k]}</b>${k===i?'（あなたの選択）':''}：${t}</li>`).join("");
         exp.innerHTML = `<b class="${ok?'res-ok':'res-ng'}">${ok?'正解':'不正解'}（正解は ${L[q.a]}）</b><br>${q.e}<p class="nh">選択肢ごとの解説</p><ul class="notes">${notes}</ul>`;
         exp.classList.add("show");
@@ -109,9 +134,33 @@ function render(){
     d.appendChild(exp); box.appendChild(d);
   });
 }
+function finish(){
+  document.getElementById("r-name").textContent = nick;
+  document.getElementById("r-n").textContent = right;
+  const sent = document.getElementById("r-sent");
+  document.getElementById("result").style.display = "block";
+  if (!GAS_URL) { sent.textContent = ""; return; }
+  sent.textContent = "先生に送信しています…";
+  const body = JSON.stringify({ nick, score: right, total: Q.length, attempt,
+    answers: picks, correct: Q.map(q => L[q.a]) });
+  fetch(GAS_URL, { method:"POST", mode:"no-cors", headers:{ "Content-Type":"text/plain;charset=utf-8" }, body })
+    .then(() => { sent.textContent = attempt > 1 ? `先生に送信しました（${attempt}回目）` : "先生に送信しました"; })
+    .catch(() => { sent.textContent = "送信できませんでした。この画面を先生に見せてください。"; });
+}
+function begin(){
+  const v = document.getElementById("nick").value.trim();
+  if (!v) { document.getElementById("nick").focus(); return; }
+  nick = v;
+  document.getElementById("start").classList.add("hidden");
+  const who = document.getElementById("who"); who.textContent = `匿名の名前：${nick}`; who.classList.remove("hidden");
+  document.getElementById("quiz").classList.remove("hidden");
+  document.getElementById("score").classList.remove("hidden");
+  render();
+}
+document.getElementById("go").onclick = begin;
+document.getElementById("nick").onkeydown = e => { if (e.key === "Enter" && !e.isComposing) begin(); };
 function update(){ document.getElementById("n").textContent = right; document.getElementById("done").textContent = done; }
 document.getElementById("reset").onclick = () => { render(); scrollTo(0,0); };
-render();
 </script>
 </body>
 </html>
