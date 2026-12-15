@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>内受容感覚クイズ</title>
+<style>
+  :root { --ink:#2b2a28; --sub:#6b675f; --bg:#faf8f4; --card:#fff; --line:#e4dfd5; --ok:#2f7d5b; --ng:#b4473a; --accent:#5a6fa8; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:"Hiragino Sans","Noto Sans JP",sans-serif; line-height:1.75; }
+  main { max-width:720px; margin:0 auto; padding:40px 20px 80px; }
+  h1 { font-size:1.6rem; margin:0 0 4px; }
+  .lead { color:var(--sub); margin:0 0 32px; }
+  .q { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:22px 22px 18px; margin-bottom:22px; }
+  .q h2 { font-size:0.95rem; color:var(--accent); margin:0 0 6px; letter-spacing:.04em; }
+  .q p.stem { margin:0 0 14px; font-weight:600; }
+  .opt { display:block; width:100%; text-align:left; font:inherit; color:inherit; background:#fdfcfa; border:1px solid var(--line); border-radius:8px; padding:10px 14px; margin:8px 0; cursor:pointer; }
+  .opt:hover:not(:disabled) { border-color:var(--accent); }
+  .opt:disabled { cursor:default; }
+  .opt.correct { border-color:var(--ok); background:#eef7f2; }
+  .opt.wrong { border-color:var(--ng); background:#fbefed; }
+  .exp { display:none; margin-top:12px; padding:12px 14px; border-left:3px solid var(--accent); background:#f4f5fa; font-size:.95rem; }
+  .exp.show { display:block; }
+  .exp b.res-ok { color:var(--ok); } .exp b.res-ng { color:var(--ng); }
+  .exp ul { margin:6px 0 0; padding-left:1.2em; }
+  #score { position:sticky; bottom:16px; text-align:center; background:var(--ink); color:#fff; border-radius:999px; padding:8px 18px; width:fit-content; margin:28px auto 0; }
+  #reset { font:inherit; margin-left:10px; background:none; color:#fff; border:1px solid #fff8; border-radius:999px; padding:2px 12px; cursor:pointer; }
+</style>
+</head>
+<body>
+<main>
+  <h1>内受容感覚クイズ</h1>
+  <p class="lead">全6問。選択肢を選ぶと、正解と解説が出ます。</p>
+  <div id="quiz"></div>
+  <div id="score">正解 <span id="n">0</span> / <span id="done">0</span>（全6問）<button id="reset">やり直す</button></div>
+</main>
+<script>
+const Q = [
+  { t:"問1　定義", s:"「内受容感覚（interoception）」の説明として最も適切なものはどれか。",
+    o:["視覚・聴覚など、外界からの刺激をとらえる感覚","手足の位置や関節の角度をとらえる感覚","心拍・呼吸・空腹・体温など、身体内部の状態をとらえる感覚","他者の感情を読み取る能力"], a:2,
+    e:"内受容感覚は身体の内側の状態をとらえる感覚です。Aは外受容感覚、Bは固有受容感覚です。" },
+  { t:"問2　測定法", s:"自分の心拍を一定時間数えてもらい、実際の心拍数とのずれから内受容感覚の正確さを調べる課題はどれか。",
+    o:["ストループ課題","心拍カウント課題（Schandry, 1981）","ラバーハンド錯覚課題","アイオワ・ギャンブリング課題"], a:1,
+    e:"心拍カウント課題は代表的な測定法です。ただし、実際に感じているのではなく、心拍数についての知識から推測して答えてしまう、という批判もあります。" },
+  { t:"問3　脳の部位", s:"内受容感覚の情報を統合し、「いま自分の身体がどう感じているか」という主観的な感覚を作るうえで中心的な役割を担うとされる脳部位はどれか。",
+    o:["島皮質（特に前部島皮質）","後頭葉の一次視覚野","小脳","海馬"], a:0,
+    e:"Craigは、身体からの信号が後部島皮質から前部島皮質へと段階的に統合され、主観的な感覚になると論じました。" },
+  { t:"問4　3つの次元", s:"Garfinkelら（2015）は内受容感覚を3つの次元に分けた。次のうち、その3つに含まれないものはどれか。",
+    o:["正確さ（accuracy）：客観的な課題の成績","主観的な感受性（sensibility）：自分は身体の感覚に敏感だという自己評価","メタ認知的な気づき（awareness）：自分の感じ方がどれだけ当たっているかの見積もりの正しさ","共感性（empathy）：他者の身体の状態を推測する力"], a:3,
+    e:"3つの次元は「正確さ・主観的な感受性・メタ認知的な気づき」です。「自分は敏感だ」という思い込みと、実際の正確さは一致しないことがあります。" },
+  { t:"問5　臨床との関係", s:"内受容感覚と心理臨床の関係の説明として、誤っているものはどれか。",
+    o:["パニック症では、動悸などの身体感覚に注意が向きすぎ、それを破局的に解釈しやすいと考えられている。","アレキシサイミア（失感情症）は、内受容感覚の困難と関連するという報告がある。","内受容感覚は生まれつき固定されていて、マインドフルネスなどの訓練で変わることはないことが確かめられている。","摂食障害では、空腹感や満腹感といった内受容感覚の受け取りにくさが指摘されている。"], a:2,
+    e:"Cは誤りです。内受容感覚は訓練や介入で変わりうると考えられており、マインドフルネスやボディスキャンへの応用が研究されています。A・B・Dはいずれも研究で指摘されている内容です。" },
+  { t:"問6　MUS（医学的に説明のつかない症状）", s:"MUS（Medically Unexplained Symptoms）と内受容感覚の関係の説明として、最も適切なものはどれか。",
+    o:["MUSは身体に異常が見つからないので、本人が症状を作り出している（詐病）とみなされる。","「症状が出るはずだ」という脳の予測が強いと、身体からの信号が弱くても予測に沿った症状として感じられることがある。","MUSのある人は、心拍カウント課題の正確さが一貫して高いことが確かめられている。","器質的な原因がないので、心理的な介入は効果がない。"], a:1,
+    e:"Van den Berghら（2017）は予測処理の枠組みで、症状への予測（事前の思い込み）が強すぎると、末梢の病変がなくても症状がはっきり感じられると説明しました。<ul><li>A：誤り。症状は本人にとって実際に体験されているもので、詐病とは区別します。</li><li>C：誤り。正確さはむしろ低いか、差がないという報告が多くあります。問4の3つの次元とつながる点です。</li><li>D：誤り。認知行動療法などには効果を示すエビデンスがあります。なお、DSM-5ではこの領域を「身体症状症」として扱います。</li></ul>" }
+];
+const L = "ABCD";
+let right = 0, done = 0;
+function render(){
+  right = 0; done = 0; update();
+  const box = document.getElementById("quiz"); box.innerHTML = "";
+  Q.forEach(q => {
+    const d = document.createElement("section"); d.className = "q";
+    d.innerHTML = `<h2>${q.t}</h2><p class="stem">${q.s}</p>`;
+    const exp = document.createElement("div"); exp.className = "exp";
+    const btns = q.o.map((txt,i) => {
+      const b = document.createElement("button"); b.className = "opt"; b.textContent = `${L[i]}. ${txt}`;
+      b.onclick = () => {
+        btns.forEach(x => x.disabled = true);
+        btns[q.a].classList.add("correct");
+        const ok = i === q.a; if (!ok) b.classList.add("wrong");
+        right += ok ? 1 : 0; done++; update();
+        exp.innerHTML = `<b class="${ok?'res-ok':'res-ng'}">${ok?'正解':'不正解'}（正解は ${L[q.a]}）</b><br>${q.e}`;
+        exp.classList.add("show");
+      };
+      d.appendChild(b); return b;
+    });
+    d.appendChild(exp); box.appendChild(d);
+  });
+}
+function update(){ document.getElementById("n").textContent = right; document.getElementById("done").textContent = done; }
+document.getElementById("reset").onclick = () => { render(); scrollTo(0,0); };
+render();
+</script>
+</body>
+</html>
