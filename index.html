@@ -142,12 +142,12 @@ function finish(){
   const sent = document.getElementById("r-sent");
   document.getElementById("result").style.display = "block";
   if (!GAS_URL) { sent.textContent = ""; return; }
-  sent.textContent = "先生に送信しています…";
+  sent.textContent = "出題者に送信しています…";
   const body = JSON.stringify({ nick, score: right, total: Q.length, attempt,
     answers: picks, correct: Q.map(q => L[q.a]) });
   fetch(GAS_URL, { method:"POST", mode:"no-cors", headers:{ "Content-Type":"text/plain;charset=utf-8" }, body })
-    .then(() => { sent.textContent = attempt > 1 ? `先生に送信しました（${attempt}回目）` : "先生に送信しました"; })
-    .catch(() => { sent.textContent = "送信できませんでした。この画面を先生に見せてください。"; });
+    .then(() => { sent.textContent = attempt > 1 ? `出題者に送信しました（${attempt}回目）` : "出題者に送信しました"; })
+    .catch(() => { sent.textContent = "送信できませんでした。この画面を出題者に見せてください。"; });
 }
 function begin(){
   const v = document.getElementById("nick").value.trim();
